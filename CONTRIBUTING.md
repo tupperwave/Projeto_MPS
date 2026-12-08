@@ -5,6 +5,7 @@ Estas regras registram o fluxo adotado pelo grupo para a disciplina. A branch de
 ## Branches
 
 - Não faça commits diretamente em `main` nem em `dev`.
+- No host remoto, proteja `main` contra push direto e exija integração por Pull Request; a regra escrita neste arquivo não ativa a configuração da plataforma.
 - Crie uma branch por tarefa a partir de `dev`, usando `feat/`, `fix/`, `docs/`, `refactor/` ou `test/` seguida de um nome curto em kebab-case. Exemplo: `feat/relatorio-acessos`.
 - Integre mudanças em `dev` por Pull Request. O PR deve descrever o problema, resumir a solução e informar como foi verificada; associe-o à tarefa ou issue quando houver.
 - Branches `copilot/…` podem ser usadas por agentes, mas suas alterações também devem ser revisadas e integradas por PR.

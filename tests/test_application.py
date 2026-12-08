@@ -1,5 +1,6 @@
 import unittest
 
+from nethub.application.action_observers import ActionObserver
 from nethub.bootstrap import criar_container
 from nethub.domain.actions import ExecutarComandoAcao
 from nethub.domain.enums import StatusCapacidade, StatusExecucao, TipoAcao, TipoCapacidade
@@ -7,10 +8,23 @@ from nethub.domain.errors import (
     AcaoIncompativel, DryRunObrigatorio, HostNaoEncontrado, NaoAutorizado, ScannerFalhou,
     ScannerIndisponivel, TagInvalida,
 )
-from nethub.domain.models import AlvoRede, FiltroHistorico
+from nethub.domain.models import AlvoRede, FiltroHistorico, MAX_SAIDA, ResultadoExecucao
 from tests.fakes import Confirma, FakeRemoto, FakeScanner, host_ssh
 
 ALVO = AlvoRede.criar("10.0.0.0/24")
+
+
+class ObserverDeTeste(ActionObserver):
+    def __init__(self):
+        self.eventos = []
+
+    def on_action_executed(self, evento):
+        self.eventos.append(evento)
+
+
+class ObserverComFalha(ActionObserver):
+    def on_action_executed(self, evento):
+        raise RuntimeError("observer indisponível")
 
 
 def novo(scanner=None, remoto=None):
@@ -141,6 +155,50 @@ class TestExecucao(unittest.TestCase):
         r = self.c.executor.executar(ExecutarComandoAcao("uptime"), self.host, Confirma())
         self.assertEqual(r.resultado.status, StatusExecucao.FALHA)
         self.assertIn("kaboom", r.evidencia.erro)
+
+    def test_saida_remota_e_evidencia_respeitam_o_limite(self):
+        self.remoto.resultado = ResultadoExecucao(
+            StatusExecucao.CONCLUIDA,
+            stdout="x" * (MAX_SAIDA + 100),
+            stderr="y" * (MAX_SAIDA + 100),
+            exit_code=0,
+        )
+        resultado = self.c.executor.executar(
+            ExecutarComandoAcao("uptime"), self.host, Confirma()
+        )
+        self.assertEqual(len(resultado.resultado.stdout), MAX_SAIDA)
+        self.assertEqual(len(resultado.resultado.stderr), MAX_SAIDA)
+        self.assertEqual(resultado.evidencia.saida, resultado.resultado.stdout)
+        self.assertEqual(resultado.evidencia.erro, resultado.resultado.stderr)
+
+    def test_observer_recebe_sucesso_falha_e_cancelamento_apos_auditoria(self):
+        observer = ObserverDeTeste()
+        self.c.eventos_acoes.inscrever(observer)
+
+        sucesso = self.c.executor.executar(ExecutarComandoAcao("uptime"), self.host, Confirma())
+        self.remoto.resultado = ResultadoExecucao(StatusExecucao.FALHA, stderr="falhou", exit_code=1)
+        falha = self.c.executor.executar(ExecutarComandoAcao("uptime"), self.host, Confirma())
+        cancelado = self.c.executor.executar(
+            ExecutarComandoAcao("touch /tmp/x"), self.host, Confirma(False)
+        )
+
+        self.assertEqual(
+            [evento.resultado.status for evento in observer.eventos],
+            [StatusExecucao.CONCLUIDA, StatusExecucao.FALHA, StatusExecucao.CANCELADA],
+        )
+        self.assertEqual(observer.eventos[0].evidencia.id, sucesso.evidencia.id)
+        self.assertEqual(observer.eventos[1].evidencia.id, falha.evidencia.id)
+        self.assertEqual(observer.eventos[2].evidencia.id, cancelado.evidencia.id)
+        self.assertTrue(self.c.eventos_acoes.remover(observer))
+
+    def test_falha_de_observer_nao_apaga_evidencia_nem_resultado(self):
+        self.c.eventos_acoes.inscrever(ObserverComFalha())
+        resultado = self.c.executor.executar(
+            ExecutarComandoAcao("uptime"), self.host, Confirma()
+        )
+        self.assertTrue(resultado.resultado.sucesso)
+        self.assertEqual(self.c.historico.detalhar(resultado.evidencia.id).id, resultado.evidencia.id)
+        self.assertEqual(len(self.c.eventos_acoes.falhas), 1)
 
 
 class TestAuditoria(unittest.TestCase):

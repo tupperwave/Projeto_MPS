@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Callable
 
 from ..domain.errors import ScannerFalhou, ScannerIndisponivel
+from ..domain.host_builder import HostBuilder
 from ..domain.models import AlvoRede, Host, PortaServico
 from ..domain.ports import NetworkScannerPort
 
@@ -37,24 +38,32 @@ def interpretar_xml(texto: str) -> list[Host]:
             continue
         nomes = no.findall("hostnames/hostname")
         preferido = next((n for n in nomes if n.get("type") == "user"), nomes[0] if nomes else None)
-        host = Host(ip=ip, hostname=(preferido.get("name") or "") if preferido is not None else "")
+        builder = HostBuilder(ip).com_hostname(
+            (preferido.get("name") or "") if preferido is not None else ""
+        )
         for porta in no.findall("ports/port"):
             estado = porta.find("state")
             servico = porta.find("service")
-            host.portas.append(
+            estado_porta = estado.get("state", "") if estado is not None else ""
+            nome_servico = (servico.get("name") or "") if servico is not None else ""
+            numero_porta = int(porta.get("portid", "0"))
+            versao = (
+                " ".join(filter(None, [servico.get("product"), servico.get("version")]))
+                if servico is not None
+                else ""
+            )
+            builder.adicionar_porta(
                 PortaServico(
-                    numero=int(porta.get("portid", "0")),
+                    numero=numero_porta,
                     protocolo=porta.get("protocol", "tcp"),
-                    estado=estado.get("state", "") if estado is not None else "",
-                    servico=(servico.get("name") or "") if servico is not None else "",
-                    versao=" ".join(
-                        filter(None, [servico.get("product"), servico.get("version")])
-                    )
-                    if servico is not None
-                    else "",
+                    estado=estado_porta,
+                    servico=nome_servico,
+                    versao=versao,
                 )
             )
-        hosts.append(host)
+            if estado_porta == "open" and nome_servico.lower() == "ssh":
+                builder.com_porta_ssh(numero_porta)
+        hosts.append(builder.construir())
     return hosts
 
 

@@ -1,9 +1,21 @@
 """Repositórios em memória para a família de persistência volátil."""
 from __future__ import annotations
 
-from ..domain.annotations import AnotacaoHost
-from ..domain.models import Evidencia, FiltroHistorico, Host
-from ..domain.ports import EvidenceRepository, HostAnnotationRepository, HostRepository
+from ..domain.annotations import AnotacaoHost, MementoAnotacao
+from ..domain.models import (
+    AcessoUsuario,
+    EstatisticaAcesso,
+    Evidencia,
+    FiltroHistorico,
+    Host,
+)
+from ..domain.ports import (
+    AnnotationMementoRepository,
+    EvidenceRepository,
+    HostAnnotationRepository,
+    HostRepository,
+    UserAccessRepository,
+)
 from ..domain.users import Usuario
 from .memory_user_repository import MemoryUserRepository
 
@@ -85,3 +97,48 @@ class MemoryEvidenceRepository(EvidenceRepository):
 
     def contar(self) -> int:
         return len(self._items)
+
+
+class MemoryUserAccessRepository(UserAccessRepository):
+    """Registra tentativas e calcula estatísticas pela família em memória."""
+
+    def __init__(self) -> None:
+        self._acessos: list[AcessoUsuario] = []
+
+    def registrar(self, acesso: AcessoUsuario) -> AcessoUsuario:
+        self._acessos.append(acesso)
+        return acesso
+
+    def estatisticas(self) -> list[EstatisticaAcesso]:
+        por_login: dict[str, list[AcessoUsuario]] = {}
+        for acesso in self._acessos:
+            por_login.setdefault(acesso.login, []).append(acesso)
+
+        resultado = []
+        for login, acessos in sorted(por_login.items()):
+            resultado.append(
+                EstatisticaAcesso(
+                    login=login,
+                    total=len(acessos),
+                    sucessos=sum(acesso.sucesso for acesso in acessos),
+                    falhas=sum(not acesso.sucesso for acesso in acessos),
+                    ultimo_acesso=max(acesso.ocorrido_em for acesso in acessos),
+                )
+            )
+        return resultado
+
+
+class MemoryAnnotationMementoRepository(AnnotationMementoRepository):
+    """Mantém somente o memento mais recente durante a vida do processo."""
+
+    def __init__(self) -> None:
+        self._ultimo: MementoAnotacao | None = None
+
+    def salvar(self, memento: MementoAnotacao) -> None:
+        self._ultimo = memento
+
+    def obter_ultimo(self) -> MementoAnotacao | None:
+        return self._ultimo
+
+    def limpar(self) -> None:
+        self._ultimo = None

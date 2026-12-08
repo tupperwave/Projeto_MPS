@@ -2,9 +2,11 @@
 
 O modelo integrado contempla os cadastros, a fachada e o Singleton das Sprints anteriores, além de Command e Memento introduzidos na Sprint 5. A atualização está consolidada também na seção 5 do [Documento do Projeto — Versão 2](09-documento-projeto-v2.md).
 
-## Modelo de classes atualizado — Sprint 5
+Para a arquitetura final com Builder, Observer, Decorator e as vistas C4, consulte o [diagrama de classes e arquitetura final](07-arquitetura/diagrama-final-c4.md).
 
-O modelo abaixo inclui a entidade `AnotacaoHost`, sua persistência, os comandos executados pela fachada e o memento da última atualização.
+## Modelo de classes analítico — Sprint 5 (referência histórica)
+
+O modelo abaixo registra o recorte analítico da Sprint 5: `AnotacaoHost`, sua persistência, os comandos da fachada e o memento da última atualização. Para o estado final, veja o [diagrama C4 e de classes](07-arquitetura/diagrama-final-c4.md), que substitui a identidade Singleton por escopo usada neste modelo.
 
 ```mermaid
 classDiagram
@@ -183,7 +185,7 @@ classDiagram
     HostAnnotationRepository --> AnotacaoHost
 ```
 
-`quantidade_entidades_cadastradas()` delega ao serviço de contagem, que agrega consultas `COUNT(*)` ou contagens em memória. As fontes de contagem são uma capacidade segregada das portas CRUD. A fachada é singleton por composição, com cache fraca para não reter aplicações encerradas. A fachada executa os pedidos de anotações pelo `CommandInvoker`; o serviço salva um único memento no SQLite, substituído por cada atualização válida e removido depois de um desfazer bem-sucedido.
+`quantidade_entidades_cadastradas()` delega ao serviço de contagem, que agrega consultas `COUNT(*)` ou contagens em memória. As fontes de contagem são uma capacidade segregada das portas CRUD. A fachada deste recorte era singleton por composição; a implementação final é global por processo e mantém referência fraca ao escopo ativo. A fachada executa os pedidos de anotações pelo `CommandInvoker`; o serviço salva um único memento no SQLite, substituído por cada atualização válida e removido depois de um desfazer bem-sucedido.
 
 No mesmo modelo BCE, `CliAnotacoes` é a fronteira, `HostAnnotationService` é o controle e `AnotacaoHost` é o modelo de domínio. A CLI encaminha o CRUD e o desfazer pela fachada única dos gerentes.
 

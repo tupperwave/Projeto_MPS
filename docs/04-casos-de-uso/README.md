@@ -25,7 +25,7 @@ Fonte PlantUML: [diagrama-usuarios.puml](diagrama-usuarios.puml). Ela apresenta 
 
 ## Diagrama geral — versão 2 do documento
 
-O [diagrama-casos-de-uso-v2.puml](diagrama-casos-de-uso-v2.puml) reúne os requisitos funcionais documentados para o produto e as mudanças das Sprints 3 e 4. A análise de cobertura, incluindo referências de requisitos sem especificação correspondente, está no [Documento do Projeto — Versão 2.1](../09-documento-projeto-v2.md).
+O [diagrama-casos-de-uso-v2.puml](diagrama-casos-de-uso-v2.puml) reúne os requisitos funcionais documentados para o produto e as mudanças das Sprints 3 e 4. A análise de cobertura, incluindo referências de requisitos sem especificação correspondente, está no [Documento do Projeto — Versão 2.2](../09-documento-projeto-v2.md).
 
 ## Visão funcional — gerenciamento de usuários
 

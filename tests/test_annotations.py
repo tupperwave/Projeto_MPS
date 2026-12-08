@@ -1,6 +1,7 @@
 import unittest
 import weakref
 import sqlite3
+import gc
 
 from nethub.application.entity_count_service import EntityCountService
 from nethub.application.facade_controller import (
@@ -67,6 +68,8 @@ class TestAnotacoesHost(unittest.TestCase):
         self.container.fechar()
         with self.assertRaises(sqlite3.ProgrammingError):
             self.container.banco.consultar("SELECT 1")
+        with self.assertRaisesRegex(RuntimeError, "composição ativa"):
+            self.container.facade.quantidade_entidades_cadastradas()
 
     def test_facade_e_unica_para_a_composicao(self):
         segunda_referencia = FacadeSingletonController(
@@ -86,19 +89,22 @@ class TestAnotacoesHost(unittest.TestCase):
         self.assertIs(segunda_referencia, self.container.facade)
         self.assertIs(self.container.facade.gerentes, self.container.gerentes)
 
-    def test_composicoes_distintas_recebem_fachadas_distintas(self):
+    def test_composicoes_distintas_reutilizam_singleton_global(self):
         outra_composicao = criar_container(":memory:")
-        self.assertIsNot(outra_composicao.facade, self.container.facade)
+        self.assertIs(outra_composicao.facade, self.container.facade)
+        self.assertIs(self.container.facade.gerentes, outra_composicao.gerentes)
+        outra_composicao.fechar()
 
     def test_fachada_expoe_os_gerentes_da_composicao(self):
         for nome in ("inventario", "descoberta", "menu", "executor", "evidencias", "historico", "usuarios", "anotacoes"):
             self.assertIs(getattr(self.container.facade.gerentes, nome), getattr(self.container, nome))
 
-    def test_escopos_descartados_nao_retencao_fachadas(self):
+    def test_singleton_nao_retem_escopo_descartado(self):
         gerentes = GerentesController(*(object() for _ in range(8)))
         contador = EntityCountService(())
         escopo = FacadeSingletonScope()
         fachada = FacadeSingletonController(escopo, gerentes, contador)
-        referencia = weakref.ref(fachada)
+        referencia_escopo = weakref.ref(escopo)
         del fachada, escopo
-        self.assertIsNone(referencia())
+        gc.collect()
+        self.assertIsNone(referencia_escopo())

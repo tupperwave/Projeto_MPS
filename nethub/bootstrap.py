@@ -10,6 +10,10 @@ from pathlib import Path
 from weakref import finalize
 
 from nethub.application.access_report import UserAccessReportService
+from .application.action_observers import (
+    ActionEventPublisher,
+    ActionExecutionLogObserver,
+)
 from .application.action_executor import ActionExecutor
 from .application.action_registry import (
     ActionRegistry,
@@ -36,7 +40,8 @@ from .domain.ports import (
 )
 from .infrastructure.local_network_detector import LinuxLocalNetworkDetector
 from .infrastructure.nmap_adapter import NmapAdapter
-from .infrastructure.repository_factory import RepositoryFactory
+from .infrastructure.output_limited_executor import OutputLimitedExecutor
+from .infrastructure.repository_factory import selecionar_fabrica
 from .infrastructure.sqlite_db import SqliteDatabase
 from .infrastructure.ssh_adapter import SshExecutor
 from .infrastructure.logging_adapter import PythonLoggingAdapter
@@ -44,12 +49,13 @@ from .infrastructure.logging_adapter import PythonLoggingAdapter
 
 @dataclass
 class Container:
-    banco: SqliteDatabase
+    banco: SqliteDatabase | None
     registro: ActionRegistry
     inventario: InventoryService
     descoberta: DiscoveryService
     menu: ContextMenuService
     executor: ActionExecutor
+    eventos_acoes: ActionEventPublisher
     evidencias: EvidenceService
     historico: HistoryService
     usuarios: UserService
@@ -63,10 +69,14 @@ class Container:
     _finalizador: finalize = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        self._finalizador = finalize(self, self.banco.fechar)
+        if self.banco is not None:
+            self._finalizador = finalize(self, self.banco.fechar)
+        else:
+            self._finalizador = finalize(self, lambda: None)
 
     def fechar(self) -> None:
         """Fecha os recursos que pertencem a esta composição."""
+        FacadeSingletonController.liberar(self.facade_scope)
         self._finalizador()
 
 
@@ -80,20 +90,23 @@ def criar_container(
     identidade: str | None = None,
     scanner: NetworkScannerPort | None = None,
     remoto: RemoteExecutorPort | None = None,
-    persistencia_usuarios: str = "memoria",
+    persistencia_usuarios: str | None = None,
+    familia_repositorios: str = "sqlite",
 ) -> Container:
-    # Infraestrutura e repositórios
-    try:
-        banco = SqliteDatabase(caminho_db or caminho_padrao_db())
-    except (OSError, sqlite3.Error) as exc:
-        raise FalhaBancoDados(
-            "Não foi possível abrir ou inicializar o banco SQLite."
-        ) from exc
+    # O argumento antigo é aceito como alias de seleção da família completa.
+    familia = persistencia_usuarios or familia_repositorios
+    banco: SqliteDatabase | None = None
+    if familia == "sqlite":
+        try:
+            banco = SqliteDatabase(caminho_db or caminho_padrao_db())
+        except (OSError, sqlite3.Error) as exc:
+            raise FalhaBancoDados(
+                "Não foi possível abrir ou inicializar o banco SQLite."
+            ) from exc
+    elif familia != "memoria":
+        raise ValueError("Família de repositórios deve ser 'memoria' ou 'sqlite'.")
 
-    repositorios = RepositoryFactory(
-        banco,
-        persistencia_usuarios=persistencia_usuarios,
-    ).criar()
+    repositorios = selecionar_fabrica(familia, banco).criar()
     rede_local = LinuxLocalNetworkDetector()
     registro = registro_padrao()
 
@@ -104,13 +117,14 @@ def criar_container(
     descoberta = DiscoveryService(scanner or NmapAdapter(), inventario, evidencias)
     relatorios_acesso = UserAccessReportService(repositorios.acessos)
     menu = ContextMenuService(registro)
-    executor = ActionExecutor(
-        remoto or SshExecutor(usuario=usuario, identidade=identidade),
-        evidencias,
+    logger = PythonLoggingAdapter(logging.getLogger("nethub"))
+    eventos_acoes = ActionEventPublisher(
+        (ActionExecutionLogObserver(logger),), logger=logger
     )
-    logger = PythonLoggingAdapter(
-        logging.getLogger("nethub")
+    executor_remoto = OutputLimitedExecutor(
+        remoto or SshExecutor(usuario=usuario, identidade=identidade)
     )
+    executor = ActionExecutor(executor_remoto, evidencias, eventos=eventos_acoes)
 
     usuarios = UserService(
         repositorios.usuarios,
@@ -151,6 +165,7 @@ def criar_container(
         descoberta=descoberta,
         menu=menu,
         executor=executor,
+        eventos_acoes=eventos_acoes,
         evidencias=evidencias,
         historico=historico,
         relatorios_acesso=relatorios_acesso,
