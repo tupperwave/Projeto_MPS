@@ -118,8 +118,12 @@ def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="nethub", description="NetHub - administração de infraestrutura pelo terminal (MVP).")
     p.add_argument("--db", help="caminho do banco SQLite (padrão: $NETHUB_DB ou ~/.nethub/nethub.db)")
     p.add_argument(
-        "--persistencia-usuarios", choices=("memoria", "sqlite"), default="memoria",
-        help="armazenamento de usuários (padrão: memoria)",
+        "--familia-repositorios",
+        "--persistencia-usuarios",
+        dest="familia_repositorios",
+        choices=("memoria", "sqlite"),
+        default="sqlite",
+        help="família completa de persistência: memória ou SQLite (padrão: sqlite)",
     )
     sub = p.add_subparsers(dest="cmd", required=True)
 
@@ -238,7 +242,7 @@ def main(argv: list[str] | None = None, container: Container | None = None, entr
                 args.db,
                 getattr(args, "usuario", None),
                 getattr(args, "identidade", None),
-                persistencia_usuarios=args.persistencia_usuarios,
+                familia_repositorios=args.familia_repositorios,
             )
         return _despachar(args, c, entrada)
     except NetHubError as exc:

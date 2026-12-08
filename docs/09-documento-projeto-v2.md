@@ -2,13 +2,13 @@
 
 **Projeto:** NetHub  
 **Disciplina:** Métodos e Projeto de Software  
-**Versão:** 2.1<br>
-**Data de consolidação:** 26/11/2026<br>
-**Base de implementação:** `main` (`5e618f6`, PR #24); integração da versão persistente de Command e Memento em `dev` pendente de Pull Request
+**Versão:** 2.2<br>
+**Data de consolidação:** 08/12/2026<br>
+**Base de implementação:** Sprint 5 de `main` (`5e618f6`, PR #24), reconciliada nesta branch local; integração desta revisão em `dev` ainda depende de Pull Request
 
 ## 1. Objetivo e escopo desta versão
 
-Esta versão reúne as revisões registradas no repositório, casos de uso relevantes, diagramas, os padrões aplicados até a Sprint 5 e uma avaliação do que está implementado.
+Esta versão reúne as revisões registradas no repositório, casos de uso relevantes, diagramas, os padrões das Sprints 1–5 e três padrões adicionais alinhados aos requisitos, além de uma avaliação do que está implementado.
 
 O escopo documentado vem dos requisitos atuais e de suas fontes preservadas. O material legado tem divergências e a equipe registrou que não houve elicitação formal para a linha de base atual ([elicitação](03-elicitacao.md)). Requisitos que aparecem apenas como referências sem definição foram tratados como pendências, sem completar seu conteúdo por suposição.
 
@@ -22,6 +22,7 @@ O escopo documentado vem dos requisitos atuais e de suas fontes preservadas. O m
 - **Documentação de execução:** README atualizado com exemplos da CLI e o comando para executar a suíte completa.
 - **Main atualizada:** registro de tentativas de acesso, relatórios em texto/HTML/PDF, adaptador de logging e `RepositoryFactory`; o escopo de relatórios está especificado em [RF33](../openspec/specs/relatorios-de-acesso/spec.md) e [UC16](04-casos-de-uso/uc16.md).
 - **Sprint 5 — Command e Memento:** operações de anotação passam por comandos da fachada; o snapshot Memento permite desfazer uma vez a atualização mais recente, inclusive entre execuções da CLI.
+- **Revisões finais:** Abstract Factory agora oferece famílias completas em memória e SQLite; Builder, Observer e Decorator foram ligados à descoberta, auditoria e execução remota.
 
 As mudanças da Sprint 3 e seus comentários por commit estão em [notas do release](releases/sprint-3.md). O histórico Git preserva os commits da implementação e da revisão `a52908e` (`refactor(sprint3): alinha fachada e contagem aos princípios SOLID`).
 
@@ -78,9 +79,9 @@ O diagrama PlantUML separado em [`diagrama-casos-de-uso-v2.puml`](04-casos-de-us
 
 RF18 e RF19 vêm do arquivo-fonte legado preservado; ainda não foram migrados para specs OpenSpec. RF20–RF28 são citados em UC12–UC14, mas não possuem definições funcionais correspondentes localizadas no repositório. Não foram inventados no diagrama; precisam de reconciliação pela equipe. O diagrama de usuários anterior permanece disponível como histórico/documentação específica.
 
-## 5. Diagrama de classes de análise atualizado até a Sprint 5
+## 5. Modelo de análise e arquitetura final
 
-O modelo integrado abaixo representa os dois cadastros presentes nesta entrega: `Usuario` (criação e listagem) e `AnotacaoHost` (CRUD completo), além de `Host`, dos repositórios, da fachada Singleton, dos comandos e do memento. A fachada é singleton por escopo de composição e delega a contagem a um serviço próprio. O diagrama de análise detalhado está em [05-analise.md](05-analise.md#modelo-de-classes-atualizado--sprint-5).
+O modelo integrado abaixo representa os dois cadastros presentes nesta entrega: `Usuario` (criação e listagem) e `AnotacaoHost` (CRUD completo), além de `Host`, dos repositórios, da fachada Singleton, dos comandos e do memento. A fachada é uma instância global por processo, vinculada à composição ativa, e delega a contagem a um serviço próprio. O diagrama de análise está em [05-analise.md](05-analise.md). A versão canônica final, com vistas C4 e cores por padrão, está em [diagrama-final-c4.md](07-arquitetura/diagrama-final-c4.md).
 
 ```mermaid
 classDiagram
@@ -262,7 +263,7 @@ classDiagram
     RepositoryFactory --> Repositories : cria família
     CliUsuarios --> UserService : cadastro e listagem
     CliAnotacoes --> FacadeSingletonController : usa gerente
-    FacadeSingletonScope ..> FacadeSingletonController : uma instância por composição
+    FacadeSingletonController ..> FacadeSingletonScope : referência fraca ao contexto ativo
     FacadeSingletonController --> GerentesController : expõe
     FacadeSingletonController --> EntityCountService : delega contagem
     FacadeSingletonController --> CommandInvoker : executa
@@ -302,36 +303,31 @@ O histórico e as notas por commit estão em [`releases/sprint-3.md`](releases/s
 
 - extrai a contagem para `EntityCountService`, mantendo a fachada como ponto de acesso;
 - agrupa os gerentes em `GerentesController`;
-- limita a identidade Singleton ao escopo de uma composição da aplicação;
+- limitava a identidade Singleton ao escopo de uma composição; a Versão 2.2 torna o controlador global e liga o contexto ativo;
 - mantém portas de contagem separadas das operações CRUD.
 
 O registro comprova uma revisão/refatoração incorporada ao repositório. Não foi localizado no histórico desta cópia um relatório separado de revisão por pares nem um comentário de aprovação de PR para essa revisão; se “revisões enviadas” se referir a um artefato externo submetido ao professor, ele deve ser anexado pela equipe.
 
 ## Padrões encontrados nesta cópia
 
-- **Facade:** `FacadeSingletonController` encaminha as operações CRUD de anotações e a contagem aos serviços de aplicação.
-- **Singleton por composição (parcial):** há uma fachada por `FacadeSingletonScope`, vinculada ao ciclo de vida do container. Composições distintas podem ter fachadas diferentes; isso não implementa um Singleton global ao processo se esse for o critério da rubrica.
-- **Repository:** as portas `HostRepository`, `EvidenceRepository`, `UserRepository` e `HostAnnotationRepository` são implementadas por adaptadores de persistência.
-- **Abstract Factory (parcial):** `RepositoryFactory` monta um conjunto de repositórios e seleciona entre memória e SQLite apenas para usuários. Hosts, evidências, anotações, acessos e mementos continuam em SQLite; não há duas famílias completas de repositórios.
-- **Adapter:** `NmapAdapter`, `SshExecutor` e `LinuxLocalNetworkDetector` traduzem interfaces de bibliotecas e do sistema operacional para as portas da aplicação.
-- **Template Method:** `AccessReportTemplate` define o fluxo de geração; relatórios em texto, HTML e PDF implementam suas etapas.
-- **Adapter de logging:** `PythonLoggingAdapter` adapta o logger padrão para `LoggerPort`.
-- **Command:** `FacadeSingletonController` cria comandos para operações de anotação e os executa por `CommandInvoker`.
-- **Memento:** `AnotacaoHost` cria snapshots imutáveis; o serviço e `SqliteAnnotationMementoRepository` guardam somente o anterior à última atualização, para um único desfazer.
-
-O diagrama de arquitetura de [07-arquitetura/Diagram.md](07-arquitetura/Diagram.md) registra esses padrões e as classes de implementação incluídas na `main`.
+Os onze padrões implementados, com cores, classes participantes e objetivo de
+uso, estão documentados em [diagrama-final-c4.md](07-arquitetura/diagrama-final-c4.md):
+Singleton global, Facade, Repository, Abstract Factory, Adapter,
+Template Method, Command, Memento, Builder, Observer e Decorator. Os três
+padrões adicionados nesta entrega são Builder, Observer e Decorator.
 
 ## 7. Implementação até a Sprint 5
 
-**Resposta:** a `main` em `5e618f6` contém as entregas das Sprints 1–5, incluindo a Tarefa 3.2. O PR #23 em `dev` introduziu uma versão concorrente do Memento, mantida apenas em memória; esta integração reconcilia `dev` com a versão de `main`, que persiste o último snapshot em SQLite. A integração ainda depende da aprovação do Pull Request para `dev`. Isso não significa que todos os requisitos funcionais do escopo original estejam implementados.
+**Resposta:** a `main` em `5e618f6` contém as entregas das Sprints 1–5, incluindo a Tarefa 3.2. O PR #23 em `dev` introduziu uma versão concorrente do Memento, mantida apenas em memória; esta branch reconcilia o código com a versão de `main`, que persiste o último snapshot em SQLite. Os padrões e diagramas desta Versão 2.2 estão na branch local de trabalho e ainda dependem de revisão e integração por Pull Request em `dev`. Isso não significa que todos os requisitos funcionais do escopo original estejam implementados.
 
 ### Entregas implementadas
 
 - **Sprints 1 e 2:** cadastro e listagem de usuários; persistência em memória ou SQLite; validação; senha solicitada sem eco e armazenada como hash com salt; cobertura de erros de persistência.
-- **Sprint 3:** entidade de anotação relacionada a host; criar, consultar, listar, atualizar e excluir pela CLI; persistência SQLite; fachada singleton por composição; contagem de hosts, usuários e anotações; UC15 e diagrama de análise atualizados.
-- **Sprint 4:** registro de tentativas de acesso, Abstract Factory de repositórios, adapter de logging e relatórios de acesso em texto, HTML e PDF. A seleção de persistência por factory ainda é parcial: apenas usuários alternam entre memória e SQLite.
+- **Sprint 3:** entidade de anotação relacionada a host; criar, consultar, listar, atualizar e excluir pela CLI; persistência SQLite; fachada e contagem de hosts, usuários e anotações; UC15 e diagrama de análise atualizados.
+- **Sprint 4:** registro de tentativas de acesso, Abstract Factory completa com famílias de memória e SQLite, adapter de logging e relatórios de acesso em texto, HTML e PDF. A tag local `sprint-4` aponta para `c7d0f8e`.
 - **Sprint 5 — Tarefa 3.2:** fachada executa comandos concretos; Memento restaura uma única vez o estado anterior à última atualização; CLI oferece `anotacoes desfazer`; diagrama e OpenSpec atualizados.
-- **Validação executada nesta revisão:** `python3 -m unittest discover -v` — **81 testes aprovados**; `openspec validate --all` — **14 especificações válidas**.
+- **Três padrões adicionais:** Builder participa da conversão de hosts descobertos; Observer publica eventos depois da persistência de evidências; Decorator limita saídas de execução remota.
+- **Validação final:** `python3 -m unittest discover -v` — **91 testes aprovados**; `openspec validate --all` — **15 itens válidos, 0 falhas**. Restaram avisos de estilo RFC 2119 em specs em português; não impedem a validação.
 
 ### Escopo que permanece parcial ou pendente
 

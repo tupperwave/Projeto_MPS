@@ -1,12 +1,11 @@
-"""Fachada única dos gerentes, singleton no escopo de uma composição."""
+"""Fachada única dos gerentes, Singleton global vinculado ao container ativo."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 from threading import RLock
-from typing import TYPE_CHECKING
-from weakref import WeakKeyDictionary
+from typing import TYPE_CHECKING, ClassVar
+from weakref import ReferenceType, ref
 
-from .entity_count_service import EntityCountService
 from .commands import (
     CommandInvoker,
     CreateAnnotationCommand,
@@ -16,6 +15,7 @@ from .commands import (
     UndoLastAnnotationUpdateCommand,
     UpdateAnnotationCommand,
 )
+from .entity_count_service import EntityCountService
 
 if TYPE_CHECKING:
     from ..domain.annotations import AnotacaoHost
@@ -29,7 +29,20 @@ if TYPE_CHECKING:
 
 
 class FacadeSingletonScope:
-    """Identidade de uma composição da aplicação; usada como chave fraca."""
+    """Dependências da única composição ativa, sem reter uma fachada própria."""
+
+    def __init__(self) -> None:
+        self.gerentes: GerentesController | None = None
+        self.contador: EntityCountService | None = None
+
+    def vincular(
+        self,
+        gerentes: "GerentesController",
+        contador: EntityCountService,
+    ) -> None:
+        if self.gerentes is None:
+            self.gerentes = gerentes
+            self.contador = contador
 
 
 @dataclass(frozen=True)
@@ -45,9 +58,9 @@ class GerentesController:
 
 
 class FacadeSingletonController:
-    """Fachada dos casos de uso, única dentro de cada composição da aplicação."""
+    """Fachada global; cada nova composição liga o mesmo objeto ao seu escopo."""
 
-    _instances: WeakKeyDictionary[FacadeSingletonScope, "FacadeSingletonController"] = WeakKeyDictionary()
+    _instance: ClassVar["FacadeSingletonController | None"] = None
     _lock = RLock()
 
     def __new__(
@@ -56,12 +69,11 @@ class FacadeSingletonController:
         gerentes: GerentesController,
         contador: EntityCountService,
     ) -> "FacadeSingletonController":
+        del escopo, gerentes, contador
         with cls._lock:
-            instancia = cls._instances.get(escopo)
-            if instancia is None:
-                instancia = super().__new__(cls)
-                cls._instances[escopo] = instancia
-            return instancia
+            if cls._instance is None:
+                cls._instance = super().__new__(cls)
+            return cls._instance
 
     def __init__(
         self,
@@ -69,14 +81,36 @@ class FacadeSingletonController:
         gerentes: GerentesController,
         contador: EntityCountService,
     ) -> None:
-        del escopo  # Chave fraca: a fachada não prolonga o ciclo de vida do escopo.
         with self._lock:
-            if getattr(self, "_inicializada", False):
-                return
-            self.gerentes = gerentes
-            self._contador = contador
-            self._command_invoker = CommandInvoker()
-            self._inicializada = True
+            if not getattr(self, "_inicializada", False):
+                self._command_invoker = CommandInvoker()
+                self._escopo_ref: ReferenceType[FacadeSingletonScope] | None = None
+                self._inicializada = True
+            escopo.vincular(gerentes, contador)
+            self._escopo_ref = ref(escopo)
+
+    @classmethod
+    def liberar(cls, escopo: FacadeSingletonScope) -> None:
+        """Desvincula somente se o container encerrado ainda for o ativo."""
+        with cls._lock:
+            instancia = cls._instance
+            if instancia is not None and instancia._escopo_ref is not None:
+                if instancia._escopo_ref() is escopo:
+                    instancia._escopo_ref = None
+
+    @property
+    def gerentes(self) -> GerentesController:
+        escopo = self._escopo_ref() if self._escopo_ref is not None else None
+        if escopo is None or escopo.gerentes is None:
+            raise RuntimeError("A fachada não está vinculada a uma composição ativa.")
+        return escopo.gerentes
+
+    @property
+    def _contador(self) -> EntityCountService:
+        escopo = self._escopo_ref() if self._escopo_ref is not None else None
+        if escopo is None or escopo.contador is None:
+            raise RuntimeError("A fachada não está vinculada a uma composição ativa.")
+        return escopo.contador
 
     def quantidade_entidades_cadastradas(self) -> int:
         return self._contador.quantidade_entidades_cadastradas()

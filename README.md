@@ -17,6 +17,7 @@ Repositório da equipe para a disciplina Métodos e Projeto de Software. A docum
 - [Casos de uso](docs/04-casos-de-uso/)
 - [Análise](docs/05-analise.md)
 - [Interface](docs/06-interface/)
+- [Arquitetura C4 e diagrama final de classes](docs/07-arquitetura/diagrama-final-c4.md)
 - [Arquitetura e ADRs](docs/07-arquitetura/)
 - [Projeto](docs/08-projeto.md)
 - [Documento do projeto — versão 2](docs/09-documento-projeto-v2.md)
@@ -32,13 +33,13 @@ O cadastro solicita a senha sem exibi-la; a listagem mostra somente os logins.
 Na raiz do repositório, execute diretamente pelo Python:
 
 ```bash
-python3 -m nethub --persistencia-usuarios sqlite usuarios cadastrar ana
-python3 -m nethub --persistencia-usuarios sqlite usuarios listar
+python3 -m nethub --familia-repositorios sqlite usuarios cadastrar ana
+python3 -m nethub --familia-repositorios sqlite usuarios listar
 ```
 
 Para habilitar o comando `nethub` no shell, instale o projeto na raiz do repositório com `python3 -m pip install -e .`. Depois, os comandos podem ser chamados sem `python3 -m nethub`.
 
-Use `--persistencia-usuarios memoria` para manter os cadastros apenas durante a execução. Sem a opção, a CLI usa memória.
+`--familia-repositorios` seleciona a família completa de persistência (`sqlite` ou `memoria`): hosts, evidências, usuários, anotações, acessos e mementos usam o mesmo mecanismo. SQLite é o padrão; memória mantém todos os dados somente durante a execução e não abre um banco. O argumento anterior `--persistencia-usuarios` continua aceito como alias.
 
 ## Gerenciar anotações de hosts — Sprints 3 e 5
 

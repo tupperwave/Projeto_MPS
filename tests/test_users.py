@@ -130,15 +130,16 @@ class TestSelecaoPersistenciaUsuarios(unittest.TestCase):
             caminho = Path(pasta) / "nethub.db"
             c = criar_container(caminho, persistencia_usuarios="sqlite")
             c.usuarios.cadastrar("ana", SENHA)
-            c.banco.fechar()
+            c.fechar()
 
             c = criar_container(caminho, persistencia_usuarios="sqlite")
             self.assertEqual(["ana"], [u.login for u in c.usuarios.listar()])
-            c.banco.fechar()
+            c.fechar()
 
             c = criar_container(caminho, persistencia_usuarios="memoria")
             self.assertEqual([], c.usuarios.listar())
-            c.banco.fechar()
+            self.assertIsNone(c.banco)
+            c.fechar()
 
 
 class TestCliUsuarios(unittest.TestCase):

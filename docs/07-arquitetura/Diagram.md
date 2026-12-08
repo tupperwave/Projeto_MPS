@@ -1,3 +1,5 @@
+%% Modelo amplo preservado como histórico da Sprint 5.
+%% O modelo final com C4, padrões e cores está em diagrama-final-c4.md.
 classDiagram
     direction LR
 

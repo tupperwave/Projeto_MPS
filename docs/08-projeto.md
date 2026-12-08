@@ -1,30 +1,55 @@
 # 8. Projeto
 
-O projeto está documentado no [Documento do Projeto — Versão 2.1](09-documento-projeto-v2.md), que consolida os padrões aplicados até a Sprint 5 e as revisões de código registradas.
+O [Documento do Projeto — Versão 2.2](09-documento-projeto-v2.md) consolida as
+entregas, revisões de código e padrões. As vistas finais de contexto,
+containers, componentes e classes estão em
+[diagrama-final-c4.md](07-arquitetura/diagrama-final-c4.md).
 
 ## Organização implementada
 
-- `nethub/domain`: entidades, regras de domínio, enums, erros e portas.
-- `nethub/application`: serviços de caso de uso e `FacadeSingletonController`.
-- `nethub/infrastructure`: adaptadores de persistência SQLite e memória, Nmap, rede local e SSH.
+- `nethub/domain`: entidades, regras de domínio, portas, `HostBuilder` e erros.
+- `nethub/application`: serviços, fachada, comandos, eventos auditados e relatórios.
+- `nethub/infrastructure`: famílias de repositórios em memória e SQLite,
+  adaptadores externos e `OutputLimitedExecutor`.
 - `nethub/presentation`: CLI e TUI.
-- `nethub/bootstrap.py`: composição das dependências e criação do container da aplicação.
+- `nethub/bootstrap.py`: raiz de composição e seleção da família de persistência.
 
 ## Padrões e responsabilidades
 
-- **Ports and Adapters:** serviços dependem de contratos do domínio; memória, SQLite e ferramentas externas implementam adaptadores.
-- **Repository:** separa as operações de persistência de usuários, hosts, anotações e evidências por portas no domínio.
-- **Abstract Factory (parcial):** `RepositoryFactory` monta o conjunto de repositórios e seleciona memória ou SQLite somente para usuários; os outros repositórios são SQLite.
-- **Facade:** `FacadeSingletonController` apresenta operações de anotações e contagem sem exigir que a apresentação acesse diretamente os gerentes.
-- **Command:** `FacadeSingletonController` é o cliente que cria os comandos; `Command` define o contrato, os comandos concretos encapsulam as operações, `CommandInvoker` os executa e `HostAnnotationService` recebe e realiza os pedidos.
-- **Memento:** `AnotacaoHost` cria e restaura `MementoAnotacao`; o serviço mantém somente o snapshot anterior à última atualização válida, e o repositório SQLite permite desfazê-la em uma execução separada da CLI.
-- **Template Method:** `AccessReportTemplate` fixa o fluxo para os relatórios de acesso em texto, HTML e PDF.
-- **Adapter de logging:** `PythonLoggingAdapter` implementa `LoggerPort` sobre o logging da biblioteca padrão.
-- **Singleton por composição (parcial):** `FacadeSingletonController` mantém uma instância por `FacadeSingletonScope`; composições distintas podem ter fachadas diferentes. Se a rubrica exigir uma única instância global do processo, este critério ainda não está satisfeito.
-- **Adapter:** `NmapAdapter`, `SshExecutor` e `LinuxLocalNetworkDetector` adaptam ferramentas e APIs do sistema às portas usadas pela aplicação.
-- **Injeção de dependência:** `bootstrap.py` monta serviços e repositórios, mantendo decisões de infraestrutura fora dos serviços de caso de uso.
-- **Responsabilidade única:** a contagem de entidades está em `EntityCountService`; a fachada delega a operação.
+- **Ports and Adapters:** serviços dependem das portas do domínio, enquanto
+  SQLite, memória, Nmap, SSH e logging implementam adaptadores.
+- **Singleton global:** `FacadeSingletonController` é uma única instância por
+  processo, ligada à composição ativa e desvinculada quando o container fecha.
+- **Facade:** `FacadeSingletonController` reúne operações de anotação, contagem
+  de entidades e encaminhamento de comandos.
+- **Repository:** as portas no domínio separam serviços dos detalhes das
+  famílias de persistência.
+- **Abstract Factory:** `RepositoryFactory` tem famílias completas
+  `MemoryRepositoryFactory` e `SqliteRepositoryFactory` para hosts, evidências,
+  usuários, anotações, acessos e snapshots Memento.
+- **Adapter:** `NmapAdapter`, `SshExecutor`, `LinuxLocalNetworkDetector` e
+  `PythonLoggingAdapter` adaptam ferramentas externas às portas.
+- **Template Method:** `AccessReportTemplate` define as etapas comuns para
+  relatórios texto, HTML e PDF.
+- **Command:** comandos concretos encapsulam criar, consultar, listar, atualizar,
+  excluir e desfazer uma anotação.
+- **Memento:** `MementoAnotacao` guarda o estado anterior à atualização mais
+  recente para permitir um desfazer.
+- **Builder:** `HostBuilder` monta hosts descobertos a partir de campos
+  opcionais, sem acoplar o domínio ao XML do Nmap.
+- **Observer:** `ActionEventPublisher` notifica interessados após a evidência
+  ser persistida; falhas de assinantes não mudam o resultado auditado.
+- **Decorator:** `OutputLimitedExecutor` acrescenta o limite de saída e erro
+  remotos sem alterar a porta do executor.
+- **Injeção de dependência:** `bootstrap.py` compõe serviços, repositórios e
+  adaptadores fora dos casos de uso.
+- **Responsabilidade única:** contagem, relatórios, execução e persistência
+  permanecem em componentes separados.
 
-As exceções de domínio e aplicação são derivadas de `NetHubError` quando se destinam a ser apresentadas pela CLI. A documentação de casos de uso e os testes associados complementam as decisões acima; requisitos e padrões ainda não implementados permanecem identificados como pendências no documento versão 2.1.
+Os três padrões adicionais desta entrega são **Builder**, **Observer** e
+**Decorator**. Seus participantes, cores e objetivos estão explicados no
+[diagrama final](07-arquitetura/diagrama-final-c4.md). SQLite é o padrão; a
+seleção de memória torna toda a família de persistência volátil.
 
-Os relatórios de acesso consultam as estatísticas persistidas e aplicam os formatos pelo Template Method; a documentação de arquitetura detalha também as fábricas e adaptadores incorporados da `main`.
+O processo usa uma composição de aplicação ativa por vez. Requisitos sem definição suficiente nas fontes permanecem como pendências, em
+especial RF20–RF28 e a decisão sobre CRUD integral para `Usuario`.

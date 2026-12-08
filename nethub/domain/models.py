@@ -33,7 +33,8 @@ def de_iso(texto: str) -> datetime:
 def truncar(texto: str) -> str:
     if len(texto) <= MAX_SAIDA:
         return texto
-    return texto[:MAX_SAIDA] + _MARCA_TRUNCADO
+    prefixo = MAX_SAIDA - len(_MARCA_TRUNCADO)
+    return texto[:prefixo] + _MARCA_TRUNCADO
 
 
 def normalizar_tag(tag: str) -> str:

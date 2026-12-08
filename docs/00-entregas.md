@@ -48,14 +48,14 @@ Use esta página como checklist de acompanhamento. As datas e os critérios espe
 - [x] Persistir tentativas de autenticação e produzir estatísticas por usuário.
 - [x] Gerar relatórios pelo Template Method nos formatos texto, HTML e PDF; a CLI exporta HTML ou PDF.
 - [x] Adaptar o logging da biblioteca padrão à porta `LoggerPort`.
-- **Parcial:** `RepositoryFactory` centraliza a composição, mas só os repositórios de usuários alternam entre memória e SQLite; os demais permanecem em SQLite.
+- [x] Completar a Abstract Factory com famílias inteiras de repositórios em memória e SQLite, incluindo acessos e mementos.
 - [x] Especificar RF33 e documentar UC16, os formatos e a exportação pela CLI.
 - [x] Integrar as mudanças da Sprint 4 à `main` pelos PRs #20, #21 e #22.
-- [ ] Criar tag da Sprint 4; não há tag correspondente no repositório neste momento.
+- [x] Criar a tag local `sprint-4` no commit de integração `c7d0f8e`.
 
 ## Sprint 5 — padrões Command e Memento
 
-- **Estado:** Tarefa 3.2 integrada em `main` pelo PR #24. `dev` recebeu o PR #23 com uma implementação concorrente cujo Memento fica somente em memória; esta integração adota a versão persistida em SQLite.
+- **Estado:** Command e Memento da Tarefa 3.2 estão integrados em `main` pelo PR #24; esta branch reconcilia a implementação persistente com `dev`. A integração desta branch em `dev` ainda exige Pull Request.
 - [x] Atualizar a cópia local a partir da `main`, preservando as alterações que já estavam no diretório.
 - [x] Encaminhar as operações da fachada para comandos concretos executados por um invoker.
 - [x] Implementar Memento para desfazer uma única vez a atualização mais recente de anotação.
@@ -63,15 +63,22 @@ Use esta página como checklist de acompanhamento. As datas e os critérios espe
 - [x] Atualizar o diagrama de classes, a especificação de anotações e os documentos de projeto.
 - [x] Adicionar testes focados em Command, Memento e persistência do último snapshot.
 - [x] Executar a suíte completa após a integração: `python3 -m unittest discover -v` (81 testes aprovados).
-- [ ] Integrar esta versão reconciliada à branch `dev` por Pull Request, após validar a suíte completa.
+- [x] Documentar e implementar Builder, Observer e Decorator como três padrões adicionais alinhados aos requisitos.
+- [x] Atualizar os diagramas C4 e de classes com cores, classes participantes e objetivos de cada padrão.
+- [x] Executar a suíte completa após os padrões e revisões finais: 91 testes aprovados.
+- [x] Validar o repositório com `openspec validate --all`: 15 itens válidos, sem falhas.
+- [ ] Integrar esta versão reconciliada à branch `dev` por Pull Request, após validar a suíte completa nesta branch.
 
 ## Pendências gerais do repositório
 
-- [x] Consolidar a Versão 2.1 do documento do projeto, com revisões, casos de uso, diagramas e avaliação de implementação até a Sprint 5 ([documento](09-documento-projeto-v2.md)).
+- [x] Registrar em `CONTRIBUTING.md` o fluxo com branches, Conventional Commits e integração por Pull Request.
+- [x] Corrigir a fachada para uma única instância global por processo, manter as operações delegadas e liberar o escopo ao fechar o container.
+- [ ] Ativar e confirmar a proteção de `main` na plataforma Git remota; esta configuração administrativa não é versionada neste diretório.
+- [x] Consolidar a Versão 2.2 do documento do projeto, com revisões, casos de uso, diagramas e avaliação de implementação até os padrões adicionais ([documento](09-documento-projeto-v2.md)).
 - [ ] Reconciliar RF20–RF28 citados em UC12–UC14 e decidir se o requisito de CRUD integral se aplica também a `Usuario`.
 
 - [ ] Confirmar escopo e nomenclatura final do produto.
 - [ ] Revisar cenários e critérios mensuráveis dos demais requisitos não funcionais.
 - [x] Criar diagrama geral de casos de uso cobrindo os requisitos funcionais definidos ([versão 2](04-casos-de-uso/diagrama-casos-de-uso-v2.puml)).
-- [ ] Completar os diagramas de interface e arquitetura.
-- [ ] Completar os modelos gerais de classes de análise e projeto e registrar decisões de arquitetura.
+- [x] Completar as vistas de contexto, containers, componentes e classes da arquitetura ([diagrama C4 final](07-arquitetura/diagrama-final-c4.md)).
+- [x] Completar o modelo final de classes de projeto com participantes dos padrões e seus objetivos.
